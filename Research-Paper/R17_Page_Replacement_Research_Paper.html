@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Page Replacement under Locality: An Integrated Evaluation</title>
+<style>
+  body { font-family: Georgia, "Times New Roman", serif; font-size: 11pt; line-height: 1.42; color: #172033; }
+  h1 { font-family: Arial, sans-serif; font-size: 25pt; line-height: 1.15; color: #102a43; margin-bottom: 5pt; }
+  h2 { font-family: Arial, sans-serif; font-size: 16pt; color: #176b87; margin-top: 21pt; border-bottom: 1px solid #b7d5df; }
+  h3 { font-family: Arial, sans-serif; font-size: 12pt; color: #176b87; margin-bottom: 3pt; }
+  .eyebrow { font-family: Arial, sans-serif; font-size: 9pt; color: #526579; letter-spacing: 1pt; text-transform: uppercase; }
+  .meta { font-family: Arial, sans-serif; font-size: 10pt; color: #425466; }
+  .abstract { background: #edf5f7; padding: 10pt 12pt; }
+  table { border-collapse: collapse; width: 100%; font-family: Arial, sans-serif; font-size: 8.6pt; margin: 8pt 0 12pt; }
+  th { background: #176b87; color: white; text-align: left; }
+  th, td { border: 1px solid #b8c8d0; padding: 4pt 5pt; vertical-align: top; }
+  tr:nth-child(even) td { background: #f3f7f8; }
+  .small { font-size: 9pt; color: #526579; }
+  .callout { border-left: 3px solid #e6a23c; padding: 5pt 9pt; background: #fff8e8; }
+  .pagebreak { page-break-before: always; }
+</style>
+</head>
+<body>
+<p class="eyebrow">JAIN, FET Campus · 25PCCS201 · Operating Systems · Research Topic R17</p>
+<h1>Page Replacement under Locality: An Integrated Evaluation of Classic and Reuse-Distance Policies</h1>
+<p class="meta"><strong>Aryan Singh</strong> · USN 25BTLCL006 · Python trace-driven experiments</p>
+
+<h2>Abstract</h2>
+<div class="abstract">
+Page-replacement results depend on both the reference pattern and the resources used to maintain policy state. This paper integrates five related coursework investigations of FIFO, LRU, Optimal, CLOCK, and reuse-distance prediction. The experiments cover a drifting hot set, a repeated 40-page scan, uniform random references, and the classic Belady-anomaly sequence. In the 20-seed CA-2 sweep, LRU reduced the high-locality fault rate from 24.76% to 14.99% at 12 frames, while neither FIFO nor LRU could retain a 40-page loop in fewer than 40 frames. FIFO's classic anomaly was reproduced (9 faults at three frames, 10 at four); in a separate search of 9,000 random strings it appeared in 0%, 0.03%, and 0.50% of strings of lengths 12, 20, and 50. CA-4's stack-distance calculation predicted LRU faults exactly in all 24 trace/frame cases. CA-5 found that offline Optimal was 2.8–3.5 times as slow as the slowest online policy in the measured cells and used roughly 60–78 times their traced peak memory. A single-sample reuse-distance predictor (RDP) matched Optimal on the periodic loop but performed substantially worse than LRU on the drifting hot set. These results show that locality-aware policy selection must weigh fault reduction, workload structure, and metadata cost together. All measurements are from synthetic traces and Python implementations; they are not measurements of kernel-level performance.
+</div>
+<p><strong>Keywords:</strong> virtual memory, page replacement, FIFO, LRU, CLOCK, Optimal, Belady's anomaly, stack distance, reuse distance, working set</p>
+
+<h2>1. Introduction</h2>
+<p>Demand paging loads a page when it is first referenced and evicts a resident page when memory is full. FIFO uses arrival order, LRU uses recency, and the offline Optimal policy evicts the resident page whose next use is farthest away. Optimal requires future knowledge, so it is a simulation lower bound rather than a deployable online policy. A single short reference string cannot establish which practical policy is best: repeated scans, shifting hot sets, and uncorrelated accesses expose different strengths and failure modes.</p>
+<p>This study combines the evidence in CA-2 through CA-6 into one account: simulator validation and fault rates; FIFO's non-monotonicity; measured locality; implementation overhead; and a reuse-distance predictor. The accompanying Operating Systems laboratory record also documents FIFO, LRU, Optimal, and comparative page-replacement experiments in Chapter 9. Its supplied PDF is included as coursework context, but its screenshots are not treated as an additional measurement set here.</p>
+<p><strong>Research question.</strong> How do access locality, stack properties, and policy bookkeeping jointly affect fault rates and measured cost, and can recent reuse-distance history improve on LRU?</p>
+
+<h2>2. Background and related work</h2>
+<p>A stack algorithm satisfies the inclusion property: the resident set with <em>k</em> frames is contained in the resident set with <em>k</em> + 1 frames for the same trace. LRU and Optimal have this property; FIFO does not. Belady, Nelson, and Shedler established the classic FIFO anomaly [6]. LRU stack distance is the depth of a referenced page in the recency stack immediately before access. With <em>k</em> frames, LRU faults on a reference whose finite stack distance exceeds <em>k</em>, as well as on cold references. This makes one stack-distance pass sufficient to derive LRU fault counts for every frame size, following the storage-hierarchy evaluation method of Mattson et al. [7].</p>
+<p>Prior work motivates the dimensions studied here: adaptive replacement for scientific loops [1], reuse/inter-reference-distance history for hybrid memory [2], lower-overhead approximations to exact LRU [3], offline-optimum comparisons for online policies [4], and buffered FIFO variants [5]. The present experiments are controlled synthetic comparisons, not replications of those papers or evaluations on their real-world traces.</p>
+
+<h2>3. Experimental method</h2>
+<p>The shared synthetic workload family contains 100 virtual pages and 20,000 references per trace. The high-locality generator places 90% of references in a 10-page hot window that shifts every 2,000 references and draws the remaining 10% uniformly. The looping trace cycles through 40 consecutive pages. The random trace draws uniformly from all 100 pages. The standard frame sweep is 4, 8, 12, 16, 24, 32, 48, and 64. Identical traces are replayed across policies within each experiment.</p>
+<table>
+<tr><th>Investigation</th><th>Policies / measures</th><th>Scope actually reported</th></tr>
+<tr><td>CA-2: simulator and fault rates</td><td>FIFO, LRU, Optimal; faults and fault rates</td><td>20 seeds for main sweep; 5 seeds for the stated invariant check (240 pairwise comparisons)</td></tr>
+<tr><td>CA-3: anomaly search</td><td>FIFO, LRU, Optimal; increases from k to k+1</td><td>3,000 random strings at each length 12, 20, 50; 8-page alphabet; 1–8 frames; separate CA-2 locality check</td></tr>
+<tr><td>CA-4: locality metrics</td><td>LRU stack distance and windowed working-set size</td><td>Seed 0; 24 trace/frame comparisons against LRU simulation</td></tr>
+<tr><td>CA-5: implementation overhead</td><td>FIFO, LRU, CLOCK, Optimal; time, traced peak memory, faults</td><td>5 seeds for timing/fault means; 3 or more timing repetitions; memory measured separately on random/64-frame case</td></tr>
+<tr><td>CA-6: reuse-distance prediction</td><td>LRU, RDP, RDP+, Optimal (with FIFO/CLOCK context)</td><td>10 seeds; 100-page synthetic traces; same 8-frame sweep</td></tr>
+</table>
+<p>Because each assignment has its own seeds and measurement procedure, the sample sizes above are retained separately. The source reports describe a common Python simulator library, but standalone CA-series source files and raw trace files were not included among the supplied files.</p>
+
+<h2>4. Results</h2>
+<h3>4.1 Fault rates depend on the trace</h3>
+<p>In CA-2's 20-seed mean, LRU improves over FIFO on the drifting hot set, especially at medium allocations, but remains above the offline lower bound. On a loop larger than memory, FIFO and LRU fault on every reference until the allocation can hold all 40 pages. On uniform random access, FIFO and LRU are nearly indistinguishable.</p>
+<table>
+<tr><th>CA-2 trace</th><th>Frames</th><th>FIFO faults (%)</th><th>LRU faults (%)</th><th>Optimal faults (%)</th><th>Interpretation</th></tr>
+<tr><td>Drifting hot set</td><td>12</td><td>24.76</td><td>14.99</td><td>8.43</td><td>LRU is about 39% below FIFO, but remains about 1.8× Optimal.</td></tr>
+<tr><td>Drifting hot set</td><td>16</td><td>17.83</td><td>9.23</td><td>6.88</td><td>Largest LRU reduction versus FIFO in this sweep: about 48%.</td></tr>
+<tr><td>40-page loop</td><td>16</td><td>100.00</td><td>100.00</td><td>61.60</td><td>LRU/FIFO repeatedly evict the next page in the scan.</td></tr>
+<tr><td>40-page loop</td><td>48</td><td>0.20</td><td>0.20</td><td>0.20</td><td>Once the loop fits, only the initial compulsory faults remain.</td></tr>
+<tr><td>Uniform random</td><td>16</td><td>84.03</td><td>84.03</td><td>54.01</td><td>FIFO and LRU differ negligibly; future knowledge still gives Optimal an advantage.</td></tr>
+</table>
+<p>The loop's offline fault-rate formula, (40 − k)/39 for allocations below 40, matched the CA-2 measurements to rounding. All policies reached 0.20% at 48 and 64 frames, representing 40 cold faults in 20,000 references. In the CA-2 validation, Optimal exceeded neither FIFO nor LRU in 240 comparisons.</p>
+
+<h3>4.2 Belady's anomaly is structural, but uncommon in the search</h3>
+<p>For the classic string 1,2,3,4,1,2,5,1,2,3,4,5, FIFO rises from 9 faults at three frames to 10 at four frames. LRU instead falls from 10 to 8, while Optimal falls from 7 to 6. In CA-3's independent random-string search, FIFO showed the anomaly in 0 of 3,000 length-12 strings, 1 of 3,000 length-20 strings (0.03%), and 15 of 3,000 length-50 strings (0.50%). Neither LRU nor Optimal was anomalous in any of the 9,000 strings. No FIFO or LRU anomaly appeared in the tested locality workloads; that check used seed 0, not the full CA-2 seed sweep.</p>
+
+<h3>4.3 Stack distance explains LRU's pattern sensitivity</h3>
+<p>CA-4 found seed-0 median finite stack distances of 7 for the drifting hot set, 40 for the loop, and 50 for random access. The loop's median, 90th percentile, and maximum were all 40; its working set saturated at 40 pages for windows of 50 references and above. For the hot set, 90% of finite stack distances were at most 15, explaining the steep LRU improvement around 8–16 frames. For random references, the median was 50 and mean 50.0.</p>
+<p>The stack-distance prediction equalled simulated LRU exactly in all 24 CA-4 trace/frame comparisons (maximum difference 0.000 percentage points). These are seed-0 checks, distinct from CA-2's multi-seed means.</p>
+
+<h3>4.4 Fault reduction must be weighed against bookkeeping</h3>
+<p>CA-5 measured Python wall-clock cost per reference. Optimal was slowest in all six trace/frame cells and cost 2.8–3.5 times the slowest online policy; its traced peak allocation was 787.1 KB, compared with 10.1 KB for CLOCK, 11.5 KB for FIFO, and 13.2 KB for LRU in the single random/64-frame memory run. The online ordering varied with the hit/fault mix: on the hit-dominated loop at 64 frames, LRU took 0.030 microseconds/reference versus FIFO's 0.012, while fault-dominated runs brought the online costs closer. The timings are Python implementation measurements in a shared cloud container, not kernel timings.</p>
+<p>CLOCK's fault rate stayed within 2 percentage points of LRU in every reported cell; the largest difference was 1.86 points on high locality at 16 frames (11.08% versus 9.22%). This suggests a practical accuracy/bookkeeping trade-off in these traces, although Python implementation details prevent direct generalization to OS kernels.</p>
+
+<h3>4.5 Reuse-distance prediction succeeds on periodicity and fails on noise</h3>
+<p>CA-6's RDP assigns a page's next-use estimate from its most recently observed reuse distance; RDP+ additionally treats overdue predictions as stale. With 10 seeds, RDP matched Optimal on the periodic 40-page loop at every tested allocation below 40 frames: for example, both recorded 61.60% faults at 16 frames, while FIFO and LRU recorded 100%. For allocations that fit the loop, all policies reached the 0.20% compulsory-fault rate.</p>
+<p>The predictor did not generalize to the drifting hot set: at 12 frames RDP recorded 30.07% faults against LRU's 15.04%; at 16 frames it recorded 18.89% against 9.23%. RDP+ was worse at these allocations (34.59% and 32.23%, respectively). On random access, RDP stayed within 0.13 percentage points of LRU. The results refute the hypothesis that one past reuse distance is a robust next-use estimate under noisy, shifting locality; its perfect loop result is an upper-bound case for a perfectly periodic workload.</p>
+
+<h2>5. Discussion</h2>
+<p>The experiments support a workload-first interpretation. LRU's recency state is useful when the hot set persists long enough to be reused, but cannot protect a working set larger than memory under a cyclic scan. FIFO can display a counterintuitive fault increase with more frames because it lacks inclusion. Stack distance provides a direct explanation for LRU and a trace-level profile that can be computed once. CLOCK approximates LRU at similar measured fault quality here, while exact LRU incurs per-hit bookkeeping. Optimal remains a useful bound, but its future knowledge and measured preprocessing/state cost make it an evaluation reference, not a practical replacement choice.</p>
+<p>RDP demonstrates why a policy's training signal must match workload regularity. Reuse history encodes the exact period of a rigid loop and predicts the offline victim there. A single observed interval, however, is noisy for a shifting hot set; post-hoc overdue handling in RDP+ did not repair that failure. Future work should test smoothing or confidence-weighted histories and evaluate on recorded application traces, while measuring operating-system-level costs.</p>
+
+<h2>6. Limitations and reproducibility</h2>
+<ul>
+<li>All principal traces are synthetic, use a small 100-page address space, and omit real process phase changes, multiple processes, write/dirty-page costs, prefetching, and I/O.</li>
+<li>The assignment experiments have different seed counts and procedures. The paper reports each result with its originating CA scope instead of pooling the data.</li>
+<li>CA-3's anomaly frequencies apply only to uniform random strings over eight pages at the tested lengths and frame range. The locality anomaly check used one seed.</li>
+<li>CA-5's time and memory values are implementation- and environment-specific. The memory result comes from one separate traced run; small runtime differences may be noise.</li>
+<li>RDP is a minimal predictor inspired by reuse-distance literature, not a reproduction of the published hybrid-memory policy.</li>
+<li>The original paper and the CA reports are included in this repository. Standalone simulator code, raw traces, and CSVs were not supplied as separate files, so the reported experiments cannot be rerun from this repository alone.</li>
+</ul>
+
+<h2>7. Conclusion</h2>
+<p>No single policy wins independently of workload and cost. LRU substantially improves FIFO on the tested drifting hot set; both recency policies collapse on a cyclic working set that exceeds memory; FIFO's anomaly is guaranteed possible but appeared infrequently in the tested random-string search; and stack-distance analysis exactly explained LRU's measured faults. CLOCK remained close to LRU's fault rate with small Python metadata cost. RDP achieved the offline result on a rigid loop but failed on noisy, moving locality. The central practical lesson is to characterize reference behavior and bookkeeping overhead together, and to treat synthetic Python simulations as controlled evidence rather than production-system measurements.</p>
+
+<h2>References</h2>
+<ol>
+<li>Y. Lee, H. Y. Yeom, and H. Han, “An adaptive page replacement scheme for scientific applications,” in <em>2020 IEEE International Conference on Autonomic Computing and Self-Organizing Systems Companion (ACSOS-C)</em>, 2020, pp. 36–41. https://ieeexplore.ieee.org/document/9196258</li>
+<li>S. Rai and B. Talawar, “History aware interference distance based page replacement policy for hybrid memory,” in <em>2024 IEEE 31st International Conference on High Performance Computing, Data, and Analytics Workshops (HiPCW)</em>, 2024, pp. 219–220, doi: 10.1109/HiPCW63042.2024.00087.</li>
+<li>H. Inoue, “Multi-step LRU: SIMD-based cache replacement for lower overhead and higher precision,” in <em>2021 IEEE International Conference on Big Data</em>, 2021, pp. 174–180.</li>
+<li>G. S. Paschos, A. Destounis, L. Vigneri, and G. Iosifidis, “Learning to cache with no regrets,” in <em>IEEE INFOCOM 2019</em>, 2019, pp. 235–243, doi: 10.1109/INFOCOM.2019.8737446.</li>
+<li>S. Muthusundari, M. A. Berlin, J. G. Priya, and K. Balasaranya, “A buffer based page replacement algorithm to reduce page fault,” <em>Materials Today: Proceedings</em>, vol. 33, no. 7, pp. 4557–4560, 2020, doi: 10.1016/j.matpr.2020.08.182.</li>
+<li>L. A. Belady, R. A. Nelson, and G. S. Shedler, “An anomaly in space-time characteristics of certain programs running in a paging machine,” <em>Communications of the ACM</em>, vol. 12, no. 6, pp. 349–353, 1969.</li>
+<li>R. L. Mattson, J. Gecsei, D. R. Slutz, and I. L. Traiger, “Evaluation techniques for storage hierarchies,” <em>IBM Systems Journal</em>, vol. 9, no. 2, pp. 78–117, 1970.</li>
+</ol>
+<p class="small">Source reports: CA-2 Design and Validation of a Trace-Driven Page Replacement Simulator; CA-3 Belady's Anomaly; CA-4 Locality Stack-Distance and Working-Set Analysis; CA-5 Implementation Overhead; CA-6 Reuse-Distance Policy. All are supplied alongside this paper.</p>
+</body>
+</html>
