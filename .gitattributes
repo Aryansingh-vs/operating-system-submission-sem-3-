@@ -1,1 +1,5 @@
 *.pdf binary
+*.vdi* binary
+*.raw binary
+*.EFI binary
+*.nvram* binary

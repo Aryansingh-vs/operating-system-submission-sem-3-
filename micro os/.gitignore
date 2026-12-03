@@ -1,0 +1,6 @@
+/target
+**/target
+*.img
+*.iso
+/dist/
+.DS_Store
